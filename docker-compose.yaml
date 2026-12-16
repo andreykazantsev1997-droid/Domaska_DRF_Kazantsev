@@ -1,12 +1,12 @@
-
 services:
   celery:
     build: .
     command: celery -A config worker -l INFO
+    restart: always
     env_file:
       - .env
     volumes:
-      - ./:/app
+      - .:/app
     depends_on:
       db:
         condition: service_healthy
@@ -16,10 +16,11 @@ services:
   celery_beat:
     build: .
     command: celery -A config beat -l INFO --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    restart: always
     env_file:
       - .env
     volumes:
-      - ./:/app
+      - .:/app
     depends_on:
       db:
         condition: service_healthy
@@ -28,6 +29,7 @@ services:
 
   redis:
     image: redis:alpine
+    restart: always
     expose: ["6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -36,12 +38,13 @@ services:
 
   web:
     build: .
-    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    restart: always
     volumes:
-      - ./:/app
-      - static_volume:/app/static
+      - .:/app
+      - ./staticfiles:/app/staticfiles
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -52,6 +55,7 @@ services:
 
   db:
     image: postgres:16.0
+    restart: always
     expose: ["5432"]
     env_file:
       - .env
@@ -65,7 +69,7 @@ services:
 
 volumes:
   postgres_data:
-  static_volume:
   redis_data:
+
 
 
